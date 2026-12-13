@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration Form - SAU Art Circle</title>
+    <link rel="stylesheet" href="Art.css">
+</head>
+<body>
+    <h1>Registration Form</h1>
+
+    <!-- ERROR 1 FIX: Form tag add kar diya + enctype photo ke liye -->
+    <div class="form-container">
+    <form id="registerForm">
+
+        <!-- ERROR 2 FIX: Har input ko name de diya -->
+        <input type="text" name="name" placeholder="Enter Your Name" required>
+        <input type="text" name="father" placeholder="Enter Father Name" required>
+
+        <!-- CNIC + PHONE - Naya Add kiya -->
+        <input type="text" name="cnic" placeholder="CNIC: 4130412345678" pattern="[0-9]{13}" maxlength="13" title="13 digits ka CNIC likhen" required>
+        <input type="text" name="phone" placeholder="Phone: 03001234567" pattern="[0-9]{11}" maxlength="11" required>
+
+        <!-- PHOTO UPLOAD -->
+        <h4>📸 Upload Your Photo</h4>
+        <input type="file" name="photo" accept="image/*" required>
+
+        <h3 style="margin-top:15px">🎭 Select Your Program</h3>
+        <div class="program-grid">
+            <!-- ERROR 5 FIX: value add kar diya -->
+            <label><input type="checkbox" name="programs" value="Poetry"> Poetry</label>
+            <label><input type="checkbox" name="programs" value="Writer"> Writer's</label>
+            <label><input type="checkbox" name="programs" value="Singing"> Singing</label>
+            <label><input type="checkbox" name="programs" value="Comedy"> Comedy</label>
+            <label><input type="checkbox" name="programs" value="Designer"> Designer</label>
+            <label><input type="checkbox" name="programs" value="Sketch"> Sketch</label>
+            <label><input type="checkbox" name="programs" value="Sports">Sports</label>
+        </div>
+
+        <h4>🏙️ Select Your City</h4>
+        <select name="city" required>
+            <option disabled selected>-- Select City --</option>
+            <option value="Umarkot">Umarkot</option>
+            <option value="Tharparkar">Tharparkar</option>
+            <option value="Mirpurkhas">Mirpurkhas</option>
+            <option value="Hyderabad">Hyderabad</option>
+            <option value="Tando Allahyar">Tando Allahyar</option>
+            <option value="Khipro">Khipro</option>
+            <option value="Ghotki">Ghotki</option>
+            <option value="Mithi">Mithi</option>
+            <option value="Shikarpur">Shikarpur</option>
+        </select> 
+        <h4>Select your Faculty</h4>
+        <select name="Faculty" required>
+            <option disabled selected>-- Select faculty --</option>
+            <option value="DVM">DVM</option>
+            <option value="CPD">CPD</option>
+            <option value="ITC">ITC</option>
+            <option value="CPT">CPT</option>
+            <option value="SS">SS</option>
+            <option value="BE">BE</option>
+            <option></option>
+
+
+        </select>
+
+        <h4>🎓 Select Department</h4>
+        <select name="department" required>
+            <option disabled selected>-- Select Department --</option>
+            <option>Computer Science</option>
+            <option>Software Engineering</option>
+            <option>Information Technology</option>
+            <option>English</option>
+            <option>Sindhi</option>
+            <option>Agriculture</option>
+            <option>AHV S5</option>
+        </select>
+
+        <button class="btn-submit" type="submit">SUBMIT ✨</button>
+
+    </form>
+    </div> 
+<script type="module" src="firebase.js"></script>
+</body>
+</html>

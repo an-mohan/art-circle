@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admin Panel - Members</title>
+  <link rel="stylesheet" href="Art.css">
+</head>
+<body>
+
+<div id="loginBox">
+  <h2>Admin Login</h2>
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Password">
+  <button id="loginBtn">Login</button>
+  <p id="loginError" style="color:red;"></p>
+  <p style="font-size:12px; color:#555;">Super Admin: super@artcircle.com<br>DVM: dvm@artcircle.com | ITC: itc@artcircle.com | SS: ss@artcircle.com<br>CPD: cpd@artcircle.com | CPT: cpt@artcircle.com | BE: be@artcircle.com</p>
+</div>
+
+<div id="adminArea" style="display:none;">
+  <h1 id="panelTitle">Registered Members - <span id="totalCount">0</span></h1>
+  <p id="adminInfo" style="font-weight:bold; color:green;"></p>
+  <button id="logoutBtn">Logout</button>
+
+  <div id="topBar">
+    <input type="text" id="searchInput" placeholder="Naam / Number / CNIC Search ...">
+    <select id="programFilter"><option value="">Sab Programs</option></select>
+    <select id="deptFilter"><option value="">Sab Departments</option></select>
+  </div>
+
+  <div id="list">Loading...</div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getFirestore, collection, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "APIKEY IS HERE",
+    authDomain: "art-circle-6f642.firebaseapp.com",
+    projectId: "art-circle-6f642",
+    storageBucket: "art-circle-6f642.firebasestorage.app",
+    messagingSenderId: "16871574267",
+    appId: "1:16871574267:web:a7f4e06bbd5a2f589b7e5e",
+    measurementId: "G-CPY1R4RKVZ"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+ const ADMINS = {
+  "super@artcircle.com": { role: "super_admin", faculty: "ALL", name: "Super Admin" },
+  "super.artcircle@gmail.com": { role: "super_admin", faculty: "ALL", name: "Super Admin" },
+
+  "dvm@artcircle.com": { role: "dept_admin", faculty: "DVM", name: "DVM Admin" },
+  "dvm.artcircle@gmail.com": { role: "dept_admin", faculty: "DVM", name: "DVM Admin" },
+
+  "itc@artcircle.com": { role: "dept_admin", faculty: "ITC", name: "ITC Admin" },
+  "itc.artcircle@gmail.com": { role: "dept_admin", faculty: "ITC", name: "ITC Admin" },
+
+  "ss@artcircle.com": { role: "dept_admin", faculty: "SS", name: "SS Admin" },
+  "ss.artcircle@gmail.com": { role: "dept_admin", faculty: "SS", name: "SS Admin" },
+
+  "cpd@artcircle.com": { role: "dept_admin", faculty: "CPD", name: "CPD Admin" },
+  "cpd.artcircle@gmail.com": { role: "dept_admin", faculty: "CPD", name: "CPD Admin" },
+
+  "cpt@artcircle.com": { role: "dept_admin", faculty: "CPT", name: "CPT Admin" },
+  "cpt.artcircle@gmail.com": { role: "dept_admin", faculty: "CPT", name: "CPT Admin" },
+
+  "be@artcircle.com": { role: "dept_admin", faculty: "BE", name: "BE Admin" },
+  "be.artcircle@gmail.com": { role: "dept_admin", faculty: "BE", name: "BE Admin" },
+};
+
+  const loginBox = document.getElementById("loginBox");
+  const adminArea = document.getElementById("adminArea");
+  const listDiv = document.getElementById("list");
+  let allMembers = [];
+  let currentAdmin = null;
+
+  document.getElementById("loginBtn").addEventListener("click", async () => {
+    const email = document.getElementById("email").value.trim().toLowerCase();
+    const password = document.getElementById("password").value;
+    try { await signInWithEmailAndPassword(auth, email, password); }
+    catch(e){ document.getElementById("loginError").innerText = "Wrong Email or Password!"; }
+  });
+
+  document.getElementById("logoutBtn").addEventListener("click", async () => { await signOut(auth); });
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      const email = user.email.toLowerCase();
+      currentAdmin = ADMINS[email] || { role: "super_admin", label: "Super Admin", faculty: "All" };
+      loginBox.style.display = "none";
+      adminArea.style.display = "block";
+      document.getElementById("adminInfo").innerText = "Logged in as: " + currentAdmin.label + " (" + email + ")";
+      document.getElementById("panelTitle").innerHTML = currentAdmin.role === "super_admin" ? `Registered Members - <span id="totalCount">0</span>` : `${currentAdmin.label} - Members - <span id="totalCount">0</span>`;
+
+      // Faculty Admin ko Department Filter nahi dikhega, usko sirf apna dikhega
+      if (currentAdmin.role === "dept_admin") {
+        document.getElementById("deptFilter").style.display = "none";
+      } else {
+        document.getElementById("deptFilter").style.display = "inline-block";
+      }
+      loadMembers();
+    } else {
+      loginBox.style.display = "block";
+      adminArea.style.display = "none";
+      currentAdmin = null;
+    }
+  });
+
+  document.getElementById("searchInput").addEventListener("input", showMembers);
+  document.getElementById("programFilter").addEventListener("change", showMembers);
+  document.getElementById("deptFilter").addEventListener("change", showMembers);
+
+  async function loadMembers() {
+    listDiv.innerHTML = "Loading...";
+    try {
+      const snapshot = await getDocs(collection(db, "registrations"));
+      allMembers = [];
+      snapshot.forEach((docSnap) => { allMembers.push({ id: docSnap.id, ...docSnap.data() }); });
+
+              // Faculty Admin ko sirf apni Faculty dikhegi - HAR NAAM PE CHALEGA
+      if (currentAdmin && currentAdmin.role === "dept_admin") {
+        const fac = String(currentAdmin.faculty || "").toUpperCase().trim();
+
+        // Har naam ko Code me badalne wala function
+        function toCode(val) {
+          const v = String(val || "").toUpperCase().trim();
+          if (v.includes("DVM") || v.includes("VETERINARY")) return "DVM";
+          if (v.includes("ITC") || v.includes("INFORMATION TECHNOLOGY")) return "ITC";
+          if (v === "SS" || v.includes("SOCIAL SCIENCE")) return "SS";
+          if (v.includes("CPD") || v.includes("CROP PRODUCTION")) return "CPD";
+          if (v.includes("CPT") || v.includes("CROP PROTECTION")) return "CPT";
+          if (v === "BE" || v.includes("ENGINEERING")) return "BE";
+          return v;
+        }
+
+        allMembers = allMembers.filter(m => {
+          const studentFaculty = m.Faculty || m.faculty || "";
+          return toCode(studentFaculty) === fac;
+        });
+      }
+
+      const programs = [...new Set(allMembers.map(m => m.programs || m.program).filter(Boolean))];
+      const depts = [...new Set(allMembers.map(m => m.department).filter(Boolean))];
+      
+      const pFilter = document.getElementById("programFilter");
+      pFilter.innerHTML = '<option value="">All Programs</option>';
+      programs.forEach(p => { pFilter.innerHTML += `<option value="${p}">${p}</option>`; });
+
+      const dFilter = document.getElementById("deptFilter");
+      dFilter.innerHTML = '<option value="">All Departments</option>';
+      depts.forEach(d => { dFilter.innerHTML += `<option value="${d}">${d}</option>`; });
+
+      showMembers();
+    } catch (e) { listDiv.innerHTML = "Error: " + e.message; }
+  }
+
+  function showMembers() {
+    const search = document.getElementById("searchInput").value.toLowerCase();
+    const prog = document.getElementById("programFilter").value;
+    const dept = document.getElementById("deptFilter").value;
+
+    let filtered = allMembers.filter(m => {
+      const text = JSON.stringify(m).toLowerCase();
+      const matchSearch = text.includes(search);
+      const mProg = m.programs || m.program || "";
+      const matchProg = !prog || mProg === prog;
+      const matchDept = !dept || m.department === dept;
+      return matchSearch && matchProg && matchDept;
+    });
+
+    document.getElementById("totalCount").innerText = filtered.length;
+    listDiv.innerHTML = "";
+    if (filtered.length === 0) { listDiv.innerHTML = "Not member find"; return; }
+
+    filtered.forEach((data) => {
+      const card = document.createElement("div");
+      card.className = "card";
+      const name = data.name || data.fullName || "No Name";
+      const fatherName = data.fatherName || data.father || data.father_name || "";
+      const number = data.number || data.phone || data.mobile || "";
+      const cnic = data.cnic || data.CNIC || "";
+      const program = data.programs || data.program || "";
+      const city = data.city || "";
+     const department = data.department || "";
+     const faculty = data.Faculty || data.faculty || "";
+     const email = data.email || "";
+
+      card.innerHTML = `
+        <img src="${data.photoBase64 || data.photo || 'https://via.placeholder.com/150'}" alt="photo">
+        <h3>${name}</h3>
+        <p><b>Father Name:</b> ${fatherName}</p>
+        <p><b>Number:</b> ${number}</p>
+        <p><b>CNIC:</b> ${cnic}</p>
+        <p><b>Program:</b> ${program}</p>
+        <p><b>City:</b> ${city}</p>
+        <p><b>Department:</b> ${department}</p>
+        <p><b>Faculty:</b> ${faculty}</p>
+        <p><b>Email:</b> ${email}</p>
+        ${currentAdmin && currentAdmin.role === "super_admin" ? `<button class="del-btn">Delete</button>` : ``}
+      `;
+      const delBtn = card.querySelector(".del-btn");
+      if (delBtn) {
+        delBtn.addEventListener("click", async () => {
+          if (confirm("confirm you delete data ?")) {
+            await deleteDoc(doc(db, "registrations", data.id));
+            alert("Click Ok !");
+            allMembers = allMembers.filter(m => m.id !== data.id);
+            showMembers();
+          }
+        });
+      }
+      listDiv.appendChild(card);
+    });
+  }
+</script>
+</body>
+</html>
